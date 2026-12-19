@@ -338,7 +338,7 @@
               <span>图片拼图</span>
             </nav>
             <h1>图片拼图</h1>
-            <p class="subtitle">选中多张图片，按数量自动等分排布拼成一张，间距、画幅、背景可调，本地处理不上传</p>
+            <p class="subtitle">选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，本地处理不上传</p>
         </div>
 
         <div class="layout">
@@ -393,9 +393,11 @@
                             <option value="1.7778">宽幅 16:9</option>
                             <option value="0.75">竖版 3:4</option>
                             <option value="0.5625">长竖 9:16</option>
+                            <option value="original">原始尺寸</option>
                         </select>
                     </div>
                 </div>
+                <div class="help-text" id="ratioHelp" style="display:none;margin-top:-6px;margin-bottom:var(--space-3);">以第 1 张图的像素尺寸作为单格大小：尺寸相同的图可原样无损拼接（不裁切、不缩放）；末行不拉伸。</div>
                 <div class="input-group">
                     <label for="lastRowSelect">末行排布</label>
                     <select id="lastRowSelect">
@@ -431,7 +433,7 @@
                         <span class="slider-value" id="cellVal">600 px</span>
                     </div>
                     <input type="range" id="cellSlider" min="200" max="1600" value="600" step="20">
-                    <div class="help-text">决定输出分辨率，拼图为其倍数 + 间距 + 边距。</div>
+                    <div class="help-text" id="cellHelp">决定输出分辨率，拼图为其倍数 + 间距 + 边距。</div>
                 </div>
 
                 <div class="input-group">
@@ -525,6 +527,7 @@
             fmtSelect: $('fmtSelect'), qualityInput: $('qualityInput'), downloadBtn: $('downloadBtn'),
             preview: $('preview'), stageEmpty: $('stageEmpty'),
             stageInfo: $('stageInfo'), layoutInfo: $('layoutInfo'),
+            ratioHelp: $('ratioHelp'), cellHelp: $('cellHelp'),
             toast: $('toast')
         };
 
@@ -705,7 +708,19 @@
             var n = items.length;
             if (!n) return null;
 
-            var ratio = parseFloat(els.ratioSelect.value) || 1;
+            var ratioRaw = els.ratioSelect.value;
+            var original = ratioRaw === 'original';   // 原始尺寸：单格 = 第 1 张图的像素尺寸
+            var ratio, cellW, cellH;
+            if (original) {
+                cellW = items[0].w;
+                cellH = items[0].h;
+                if (!cellW || !cellH) return null;
+                ratio = cellW / cellH;
+            } else {
+                ratio = parseFloat(ratioRaw) || 1;
+                cellH = parseInt(els.cellSlider.value, 10);
+                cellW = Math.round(cellH * ratio);
+            }
             var cols;
             var manual = parseInt(els.colsSelect.value, 10);
             if (manual > 0) {
@@ -717,8 +732,6 @@
             cols = Math.max(1, Math.min(n, cols));
             var rows = Math.ceil(n / cols);
 
-            var cellH = parseInt(els.cellSlider.value, 10);
-            var cellW = Math.round(cellH * ratio);
             var gap = parseInt(els.gapSlider.value, 10);
             var pad = parseInt(els.padSlider.value, 10);
 
@@ -726,7 +739,7 @@
             var W = contentW + pad * 2;
             var H = rows * cellH + (rows - 1) * gap + pad * 2;
 
-            return { cols: cols, rows: rows, cellW: cellW, cellH: cellH, gap: gap, pad: pad, contentW: contentW, W: W, H: H };
+            return { cols: cols, rows: rows, cellW: cellW, cellH: cellH, gap: gap, pad: pad, contentW: contentW, W: W, H: H, original: original };
         }
 
         // ---------- 渲染预览（同时就是导出画布） ----------
@@ -738,6 +751,7 @@
                 els.stageEmpty.style.display = 'block';
                 els.stageInfo.textContent = '未添加图片';
                 els.layoutInfo.textContent = '—';
+                syncLabels();
                 return;
             }
 
@@ -752,7 +766,8 @@
             ctx.fillRect(0, 0, L.W, L.H);
 
             var fit = els.fitSelect.value;
-            var lastMode = els.lastRowSelect.value;
+            // 原始尺寸模式下末行保持原尺寸不拉伸（拉伸会改变格宽，导致裁切/缩放）
+            var lastMode = L.original ? 'center' : els.lastRowSelect.value;
 
             for (var i = 0; i < items.length; i++) {
                 var it = items[i];
@@ -788,8 +803,9 @@
             els.stageEmpty.style.display = 'none';
             els.stageInfo.innerHTML = items.length + ' 张 · ' + L.cols + ' × ' + L.rows + ' · <strong>' + L.W + '×' + L.H + '</strong> px';
             els.layoutInfo.textContent = '画布 ' + L.W + ' × ' + L.H + ' px · 单格 ' +
-                (parseInt(els.cellSlider.value, 10) * (parseFloat(els.ratioSelect.value) || 1)).toFixed(0).replace(/\.0$/, '') +
-                ' × ' + els.cellSlider.value + ' px · 间距 ' + L.gap + ' px · 外边距 ' + L.pad + ' px';
+                L.cellW + ' × ' + L.cellH +
+                ' px · 间距 ' + L.gap + ' px · 外边距 ' + L.pad + ' px';
+            syncLabels();
         }
 
         function scheduleRender() {
@@ -820,9 +836,18 @@
 
         // ---------- 设置联动 ----------
         function syncLabels() {
+            var original = els.ratioSelect.value === 'original';
             els.gapVal.textContent = els.gapSlider.value + ' px';
             els.padVal.textContent = els.padSlider.value + ' px';
-            els.cellVal.textContent = els.cellSlider.value + ' px';
+            els.cellSlider.disabled = original;
+            els.lastRowSelect.disabled = original;
+            els.ratioHelp.style.display = original ? 'block' : 'none';
+            els.cellHelp.style.display = original ? 'none' : 'block';
+            if (original) {
+                els.cellVal.textContent = items.length ? (items[0].w + ' × ' + items[0].h) : '—';
+            } else {
+                els.cellVal.textContent = els.cellSlider.value + ' px';
+            }
             els.qualityInput.disabled = (els.fmtSelect.value === 'image/png');
         }
         ['gapSlider', 'padSlider', 'cellSlider'].forEach(function (id) {
@@ -888,7 +913,7 @@
         "选中多张图片后按数量自动等分排布拼成一张，列数、画幅比、间距、背景色与末行排布均可调，按原图分辨率导出，本地处理不上传。": "Pick several images and they are laid out automatically by count. Adjust columns, aspect ratio, spacing, background colour and last-row fitting, then export at full source resolution — all local.",
         "在 GitHub 上给项目加星": "Star this project on GitHub",
         "图片拼图": "Image Stitch",
-        "选中多张图片，按数量自动等分排布拼成一张，间距、画幅、背景可调，本地处理不上传": "Pick several photos and they are tiled into one sheet automatically. Spacing, aspect ratio and background are adjustable — processed locally, never uploaded.",
+        "选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，本地处理不上传": "Pick several photos and they are tiled into one sheet automatically, with lossless original-size stitching. Spacing, aspect ratio and background are adjustable — processed locally, never uploaded.",
         "① 添加图片": "① Add photos",
         "点击选择 或 拖拽多张图片到此": "Click to choose, or drop photos here",
         "支持 JPG / PNG / WebP 等，最多 36 张，可 Ctrl+V 粘贴": "JPG / PNG / WebP and more, up to 36 images, Ctrl+V to paste",
@@ -914,6 +939,8 @@
         "宽幅 16:9": "Widescreen 16:9",
         "竖版 3:4": "Portrait 3:4",
         "长竖 9:16": "Tall 9:16",
+        "原始尺寸": "Original size",
+        "以第 1 张图的像素尺寸作为单格大小：尺寸相同的图可原样无损拼接（不裁切、不缩放）；末行不拉伸。": "Uses the 1st image's pixel size as the cell size — same-size images stitch losslessly at original resolution (no crop, no scaling); the last row is not stretched.",
         "末行排布": "Last row",
         "拉伸填满（行列不等分）": "Stretch to fill (uneven cells)",
         "居中留白（保持列对齐）": "Center with padding (keep columns aligned)",

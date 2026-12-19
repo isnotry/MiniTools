@@ -67,7 +67,7 @@ git clone git@github.com:isnotry/MiniTools.git
 | Image Batch | Convert formats (HEIC / JPG / PNG / WebP), resize and compress up to 99 files, showing before → after sizes | [Open](./image-batch/index.html) | [Docs](./image-batch/README.md) |
 | Image Watermark | Tiled or positioned text / image watermark with opacity, size, rotation and spacing controls | [Open](./image-watermark/index.html) | — |
 | Image Blur | Brush-on mosaic, blur or solid block over selected areas, with undo and redo | [Open](./image-mosaic/index.html) | [Docs](./image-mosaic/README.md) |
-| Image Stitch | Lay out multiple photos into one sheet automatically, with drag-to-reorder | [Open](./image-stitch/index.html) | [Docs](./image-stitch/README.md) |
+| Image Stitch | Lay out multiple photos into one sheet automatically, with original-size stitching and drag-to-reorder | [Open](./image-stitch/index.html) | [Docs](./image-stitch/README.md) |
 | Background Remover | Detect the background colour and remove it in one click, with tolerance, feathering and an eraser | [Open](./image-cutout/index.html) | [Docs](./image-cutout/README.md) |
 | JSON Formatter | Validate, format and minify JSON, pinpoint errors by line and column, sort keys and download | [Open](./json-formatter/index.html) | [Docs](./json-formatter/README.md) |
 | Flowchart Editor | Mermaid-based diagram editor with live preview, PNG / SVG export | [Open](./mermaid-editor/index.html) | [Docs](./mermaid-editor/README.md) |
