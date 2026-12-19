@@ -65,7 +65,7 @@ git clone git@github.com:isnotry/MiniTools.git
 | 图片批处理 | 批量格式转换（HEIC / JPG / PNG / WebP）、缩放、压缩，显示原大小→新大小，最多 99 张 | [打开](./image-batch/index.html) | [文档](./image-batch/README.md) |
 | 图片加水印 | 文字 / 图片水印平铺或定位，透明度、大小、旋转、间距可调 | [打开](./image-watermark/index.html) | — |
 | 图片涂抹打码 | 鼠标涂抹局部马赛克 / 模糊 / 纯色遮挡，笔刷与颗粒可调，支持撤销重做 | [打开](./image-mosaic/index.html) | [文档](./image-mosaic/README.md) |
-| 图片拼图 | 多张图自动等分排布拼成一张，列数 / 画幅（含原始尺寸）/ 间距 / 背景可调，拖拽排序 | [打开](./image-stitch/index.html) | [文档](./image-stitch/README.md) |
+| 图片拼图 | 多张图自动等分排布拼成一张，列数 / 画幅（默认原始尺寸）/ 间距 / 背景可调，可带去图片裁切 | [打开](./image-stitch/index.html) | [文档](./image-stitch/README.md) |
 | 图片抠图 | 自动识别背景色一键去背，容差 / 羽化可调，橡皮擦手动修整，导出透明 PNG | [打开](./image-cutout/index.html) | [文档](./image-cutout/README.md) |
 | JSON 格式化 | 校验 / 格式化 / 压缩 JSON，自动定位错误行列，支持排序与下载 | [打开](./json-formatter/index.html) | [文档](./json-formatter/README.md) |
 | 流程图编辑器 | 基于 Mermaid 的图表编辑器，实时预览，导出 PNG / SVG | [打开](./mermaid-editor/index.html) | [文档](./mermaid-editor/README.md) |

@@ -559,6 +559,23 @@
             if (f) loadImageFile(f);
         });
 
+        // 接收从「图片拼图」传来的拼图（同一浏览器标签页间 postMessage 交接）
+        window.addEventListener('message', function (e) {
+            var d = e.data;
+            if (!d || d.type !== 'mt-splitter-load' || !d.blob) return;
+            if (window.opener && e.source !== window.opener) return;
+            var name = d.name || 'collage.png';
+            loadImageFile(new File([d.blob], name, { type: d.blob.type || 'image/png' }));
+        });
+        if (window.opener) {
+            try {
+                window.opener.postMessage(
+                    { type: 'mt-splitter-ready' },
+                    (window.location.protocol === 'file:' ? '*' : window.location.origin)
+                );
+            } catch (e) {}
+        }
+
         function loadImageFile(file) {
             if (!file.type.startsWith('image/')) { showToast('请选择图片文件', 'error'); return; }
             imgName = file.name.replace(/\.[^.]+$/, '') || 'image';

@@ -338,7 +338,7 @@
               <span>图片拼图</span>
             </nav>
             <h1>图片拼图</h1>
-            <p class="subtitle">选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，本地处理不上传</p>
+            <p class="subtitle">选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，可一键带去图片裁切，本地处理不上传</p>
         </div>
 
         <div class="layout">
@@ -388,12 +388,12 @@
                     <div class="input-group">
                         <label for="ratioSelect">单格画幅</label>
                         <select id="ratioSelect">
-                            <option value="1" selected>方形 1:1</option>
+                            <option value="original" selected>原始尺寸</option>
+                            <option value="1">方形 1:1</option>
                             <option value="1.3333">横版 4:3</option>
                             <option value="1.7778">宽幅 16:9</option>
                             <option value="0.75">竖版 3:4</option>
                             <option value="0.5625">长竖 9:16</option>
-                            <option value="original">原始尺寸</option>
                         </select>
                     </div>
                 </div>
@@ -465,6 +465,7 @@
                 </div>
                 <div class="btn-row" style="margin-top:var(--space-3);">
                     <button class="btn btn-primary" id="downloadBtn" type="button" style="flex:1;" disabled>下载拼图</button>
+                    <button class="btn btn-ghost" id="splitterBtn" type="button" style="flex:1;" disabled title="把当前拼图带到图片裁切工具（新标签页）">用图片裁切处理</button>
                 </div>
             </div>
 
@@ -524,7 +525,7 @@
             padSlider: $('padSlider'), padVal: $('padVal'),
             cellSlider: $('cellSlider'), cellVal: $('cellVal'),
             bgInput: $('bgInput'),
-            fmtSelect: $('fmtSelect'), qualityInput: $('qualityInput'), downloadBtn: $('downloadBtn'),
+            fmtSelect: $('fmtSelect'), qualityInput: $('qualityInput'), downloadBtn: $('downloadBtn'), splitterBtn: $('splitterBtn'),
             preview: $('preview'), stageEmpty: $('stageEmpty'),
             stageInfo: $('stageInfo'), layoutInfo: $('layoutInfo'),
             ratioHelp: $('ratioHelp'), cellHelp: $('cellHelp'),
@@ -613,6 +614,7 @@
             els.countVal.textContent = String(items.length);
             els.thumbEmpty.style.display = items.length ? 'none' : 'block';
             els.downloadBtn.disabled = items.length === 0;
+            els.splitterBtn.disabled = items.length === 0;
 
             items.forEach(function (it, i) {
                 var box = document.createElement('div');
@@ -866,12 +868,17 @@
         els.fmtSelect.addEventListener('change', syncLabels);
 
         // ---------- 导出 ----------
-        els.downloadBtn.addEventListener('click', function () {
-            if (!items.length) return;
+        // 按当前输出格式 / 质量编码画布（下载与「带去图片裁切」共用）
+        function encodeCanvas(cb) {
             var fmt = els.fmtSelect.value;
             var q = Math.min(1, Math.max(0.1, parseFloat(els.qualityInput.value) || 0.92));
             var ext = fmt === 'image/png' ? 'png' : (fmt === 'image/jpeg' ? 'jpg' : 'webp');
-            els.preview.toBlob(function (blob) {
+            els.preview.toBlob(function (blob) { cb(blob, ext); }, fmt, fmt === 'image/png' ? undefined : q);
+        }
+
+        els.downloadBtn.addEventListener('click', function () {
+            if (!items.length) return;
+            encodeCanvas(function (blob, ext) {
                 if (!blob) { showToast('导出失败，请重试', 'error'); return; }
                 var url = URL.createObjectURL(blob);
                 var a = document.createElement('a');
@@ -882,7 +889,48 @@
                 a.remove();
                 setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
                 showToast('已导出 ' + a.download, 'success');
-            }, fmt, fmt === 'image/png' ? undefined : q);
+            });
+        });
+
+        // ---------- 带去图片裁切 ----------
+        // 新标签页打开 image-splitter；子页加载后发 ready，父页用 postMessage 把拼图 Blob 传过去
+        var splitterWin = null;
+        var splitterReady = false;
+        var handoffBlob = null;
+        var handoffName = '';
+
+        function sendHandoff() {
+            if (!splitterWin || !splitterReady || !handoffBlob) return;
+            try {
+                splitterWin.postMessage(
+                    { type: 'mt-splitter-load', blob: handoffBlob, name: handoffName },
+                    (window.location.protocol === 'file:' ? '*' : window.location.origin)
+                );
+            } catch (e) {}
+        }
+
+        window.addEventListener('message', function (e) {
+            var d = e.data;
+            if (!d || d.type !== 'mt-splitter-ready') return;
+            if (splitterWin && e.source !== splitterWin) return;
+            splitterReady = true;
+            sendHandoff();
+        });
+
+        els.splitterBtn.addEventListener('click', function () {
+            if (!items.length) return;
+            // 先同步开窗，避免 toBlob 异步回调里再开被弹窗拦截
+            var win = window.open('../image-splitter/index.html', '_blank');
+            if (!win) { showToast('新窗口被拦截，请允许弹出窗口后重试', 'error'); return; }
+            splitterWin = win;
+            splitterReady = false;
+            encodeCanvas(function (blob, ext) {
+                if (!blob) { showToast('导出失败，请重试', 'error'); return; }
+                handoffBlob = blob;
+                handoffName = 'collage-' + stamp() + '-' + items.length + '.' + ext;
+                sendHandoff();
+                showToast('已在新标签页打开图片裁切', 'success');
+            });
         });
 
         function stamp() {
@@ -913,7 +961,7 @@
         "选中多张图片后按数量自动等分排布拼成一张，列数、画幅比、间距、背景色与末行排布均可调，按原图分辨率导出，本地处理不上传。": "Pick several images and they are laid out automatically by count. Adjust columns, aspect ratio, spacing, background colour and last-row fitting, then export at full source resolution — all local.",
         "在 GitHub 上给项目加星": "Star this project on GitHub",
         "图片拼图": "Image Stitch",
-        "选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，本地处理不上传": "Pick several photos and they are tiled into one sheet automatically, with lossless original-size stitching. Spacing, aspect ratio and background are adjustable — processed locally, never uploaded.",
+        "选中多张图片，按数量自动等分排布拼成一张，支持原始尺寸无损拼接，间距、画幅、背景可调，可一键带去图片裁切，本地处理不上传": "Pick several photos and they are tiled into one sheet automatically, with lossless original-size stitching. Spacing, aspect ratio and background are adjustable, and the result can be sent straight to Image Splitter — processed locally, never uploaded.",
         "① 添加图片": "① Add photos",
         "点击选择 或 拖拽多张图片到此": "Click to choose, or drop photos here",
         "支持 JPG / PNG / WebP 等，最多 36 张，可 Ctrl+V 粘贴": "JPG / PNG / WebP and more, up to 36 images, Ctrl+V to paste",
@@ -960,6 +1008,10 @@
         "PNG（无损）": "PNG (lossless)",
         "质量": "Quality",
         "下载拼图": "Download collage",
+        "用图片裁切处理": "Open in Image Splitter",
+        "把当前拼图带到图片裁切工具（新标签页）": "Send the current collage to Image Splitter (opens in a new tab)",
+        "已在新标签页打开图片裁切": "Opened Image Splitter in a new tab",
+        "新窗口被拦截，请允许弹出窗口后重试": "Popup blocked — allow pop-ups and try again",
         "拼图预览": "Collage preview",
         "未添加图片": "No images added",
         "添加图片后自动生成拼图预览": "Add photos and the collage preview builds automatically",
